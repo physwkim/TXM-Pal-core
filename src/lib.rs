@@ -1,7 +1,7 @@
 use ndarray::prelude::*;
 use rayon::prelude::*;
 
-use numpy::{PyArray1, PyArray2, PyArray3};
+use numpy::{PyArray1, PyArray2, PyArray3, PyArrayMethods};
 use pyo3::prelude::*;
 use pyo3::types::{PyBool, PyFloat, PyInt, PyString, PyDict};
 use pyo3::wrap_pyfunction;
@@ -29,16 +29,16 @@ use std::sync::{Arc, Mutex};
 #[pyfunction]
 fn quadfit_mc(
     py: Python,
-    energy: &PyArray1<f64>,
-    image: &PyArray3<f64>,
-    points: &PyInt,
-    mask: &PyArray2<u8>,
-    start_e: &PyFloat,
-    stop_e: &PyFloat,
-    smooth: &PyBool,
-    algo: &PyString,
-    smooth_width: &PyInt,
-    smooth_order: &PyInt,
+    energy: &Bound<'_, PyArray1<f64>>,
+    image: &Bound<'_, PyArray3<f64>>,
+    points: &Bound<'_, PyInt>,
+    mask: &Bound<'_, PyArray2<u8>>,
+    start_e: &Bound<'_, PyFloat>,
+    stop_e: &Bound<'_, PyFloat>,
+    smooth: &Bound<'_, PyBool>,
+    algo: &Bound<'_, PyString>,
+    smooth_width: &Bound<'_, PyInt>,
+    smooth_order: &Bound<'_, PyInt>,
 ) -> PyResult<Py<PyArray2<f64>>> {
     let nrj = unsafe { energy.as_array() };
     let start_e = start_e.value();
@@ -54,11 +54,11 @@ fn quadfit_mc(
     let num_points = points.extract::<usize>()?;
     let mask = unsafe { mask.as_array() };
     let smooth = smooth.extract::<bool>()?;
-    let algorithm: &str = algo.extract::<&PyString>()?.to_str()?;
+    let algorithm: &str = algo.to_str()?;
 
     let shape = stack.shape();
 
-    let final_result = py.allow_threads(|| {
+    let final_result = py.detach(|| {
         let result: Vec<_> = (0..shape[1])
             .into_par_iter()
             .map(|i| {
@@ -142,15 +142,15 @@ fn quadfit_mc(
     });
 
     let py_result = PyArray2::from_array(py, &final_result);
-    Ok(py_result.to_owned())
+    Ok(py_result.unbind())
 }
 
 #[pyfunction]
 fn quadfit_single(
     _py: Python,
-    xdata: &PyArray1<f64>,
-    ydata: &PyArray1<f64>,
-    initial_guess: &PyArray1<f64>,
+    xdata: &Bound<'_, PyArray1<f64>>,
+    ydata: &Bound<'_, PyArray1<f64>>,
+    initial_guess: &Bound<'_, PyArray1<f64>>,
 ) -> PyResult<f64> {
     let xdata = unsafe { xdata.as_array() };
     let ydata = unsafe { ydata.as_array() };
@@ -164,16 +164,16 @@ fn quadfit_single(
 #[pyfunction]
 fn gaussianfit_mc(
     py: Python,
-    energy: &PyArray1<f64>,
-    image: &PyArray3<f64>,
-    points: &PyInt,
-    mask: &PyArray2<u8>,
-    start_e: &PyFloat,
-    stop_e: &PyFloat,
-    smooth: &PyBool,
-    algo: &PyString,
-    smooth_width: &PyInt,
-    smooth_order: &PyInt,
+    energy: &Bound<'_, PyArray1<f64>>,
+    image: &Bound<'_, PyArray3<f64>>,
+    points: &Bound<'_, PyInt>,
+    mask: &Bound<'_, PyArray2<u8>>,
+    start_e: &Bound<'_, PyFloat>,
+    stop_e: &Bound<'_, PyFloat>,
+    smooth: &Bound<'_, PyBool>,
+    algo: &Bound<'_, PyString>,
+    smooth_width: &Bound<'_, PyInt>,
+    smooth_order: &Bound<'_, PyInt>,
 ) -> PyResult<Py<PyArray2<f64>>> {
     let nrj = unsafe { energy.as_array() };
     let start_e = start_e.value();
@@ -193,11 +193,11 @@ fn gaussianfit_mc(
     let mask = unsafe { mask.as_array() };
     let num_points = points.extract::<usize>()?;
     let smooth = smooth.extract::<bool>()?;
-    let algorithm: &str = algo.extract::<&PyString>()?.to_str()?;
+    let algorithm: &str = algo.to_str()?;
 
     let shape = stack.shape();
 
-    let final_result = py.allow_threads(|| {
+    let final_result = py.detach(|| {
         let result: Vec<_> = (0..shape[1])
             .into_par_iter()
             .map(|i| {
@@ -285,15 +285,15 @@ fn gaussianfit_mc(
     });
 
     let py_result = PyArray2::from_array(py, &final_result);
-    Ok(py_result.to_owned())
+    Ok(py_result.unbind())
 }
 
 #[pyfunction]
 fn phase_cross_correlation_rs(
     py: Python,
-    reference_image: &PyArray2<f64>,
-    moving_image: &PyArray2<f64>,
-    upsample_factor: &PyInt,
+    reference_image: &Bound<'_, PyArray2<f64>>,
+    moving_image: &Bound<'_, PyArray2<f64>>,
+    upsample_factor: &Bound<'_, PyInt>,
 ) -> PyResult<Py<PyArray1<f64>>> {
     let reference_image = unsafe { reference_image.as_array() }.to_owned();
     let moving_image = unsafe { moving_image.as_array() }.to_owned();
@@ -302,15 +302,15 @@ fn phase_cross_correlation_rs(
     let shift_vals = array![shift_vals.0, shift_vals.1];
     let shift_vals_py = PyArray1::from_vec(py, shift_vals.to_vec());
 
-    Ok(shift_vals_py.into())
+    Ok(shift_vals_py.unbind())
 }
 
 #[pyfunction]
 fn phase_cross_correlation_stack(
     py: Python,
-    stack: &PyArray3<f64>,
-    ref_index: &PyInt,
-    upsample_factor: &PyInt,
+    stack: &Bound<'_, PyArray3<f64>>,
+    ref_index: &Bound<'_, PyInt>,
+    upsample_factor: &Bound<'_, PyInt>,
 ) -> PyResult<Py<PyArray2<f64>>> {
     let stack = unsafe { stack.as_array() };
     let ref_index = ref_index.extract::<usize>()?;
@@ -318,7 +318,7 @@ fn phase_cross_correlation_stack(
 
     let reference_image: Array2<f64> = stack.slice(s![ref_index, .., ..]).to_owned();
 
-    let shifts: Vec<_> = py.allow_threads(|| {
+    let shifts: Vec<_> = py.detach(|| {
         (0..stack.shape()[0])
             .into_par_iter()
             .map(|i| {
@@ -330,15 +330,15 @@ fn phase_cross_correlation_stack(
 
     let shifts_vec: Vec<Vec<f64>> = shifts.into_iter().map(|(x, y)| vec![x, y]).collect();
     let shifts_list = PyArray2::from_vec2(py, &shifts_vec)?;
-    Ok(shifts_list.to_owned())
+    Ok(shifts_list.unbind())
 }
 
 #[pyfunction]
 fn renormalize_absorbance_stack(
     py: Python,
-    energy: &PyArray1<f64>,
-    image: &PyArray3<f64>,
-    energy_offset_scale: &PyFloat,
+    energy: &Bound<'_, PyArray1<f64>>,
+    image: &Bound<'_, PyArray3<f64>>,
+    energy_offset_scale: &Bound<'_, PyFloat>,
 ) -> PyResult<Py<PyArray3<f64>>> {
     let nrj = unsafe { energy.as_array() };
     let offset_scale = energy_offset_scale.value();
@@ -349,7 +349,7 @@ fn renormalize_absorbance_stack(
         shape[0], shape[1], shape[2],
     ))));
 
-    py.allow_threads(|| {
+    py.detach(|| {
         (0..shape[1])
             .into_par_iter()
             .map(|i| {
@@ -381,7 +381,7 @@ fn renormalize_absorbance_stack(
 
     let stack_normalized_array = stack_normalized.lock().unwrap();
     let py_result = PyArray3::from_array(py, &stack_normalized_array);
-    Ok(py_result.to_owned())
+    Ok(py_result.unbind())
 }
 
 fn gradient(data: &Vec<f64>) -> Vec<f64> {
@@ -408,7 +408,7 @@ fn gradient(data: &Vec<f64>) -> Vec<f64> {
 }
 
 #[pyfunction]
-fn process_images(_py: Python, subdata: &PyArray3<f64>) -> PyResult<(Vec<f64>, Vec<f64>)> {
+fn process_images(_py: Python, subdata: &Bound<'_, PyArray3<f64>>) -> PyResult<(Vec<f64>, Vec<f64>)> {
     let subdata = unsafe { subdata.as_array() };
     let shape = subdata.shape();
     let mut centers = Vec::with_capacity(shape[0]);
@@ -510,18 +510,18 @@ fn process_images(_py: Python, subdata: &PyArray3<f64>) -> PyResult<(Vec<f64>, V
 }
 
 #[pyfunction]
-fn create_mask_rs(py: Python, image_width: usize, image_height: usize, rois: Vec<&PyDict>) -> PyResult<Py<PyArray2<u8>>> {
+fn create_mask_rs(py: Python, image_width: usize, image_height: usize, rois: Vec<Bound<'_, PyDict>>) -> PyResult<Py<PyArray2<u8>>> {
     match create_mask(image_width, image_height, rois) {
         Ok(mask) => {
             let py_result = PyArray2::from_array(py, &mask);
-            Ok(py_result.to_owned())
+            Ok(py_result.unbind())
         }
         Err(e) => Err(e),
     }
 }
 
 #[pymodule]
-fn txm_pal_core(_py: Python, m: &PyModule) -> PyResult<()> {
+fn txm_pal_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(quadfit_mc, m)?)?;
     m.add_function(wrap_pyfunction!(gaussianfit_mc, m)?)?;
     m.add_function(wrap_pyfunction!(quadfit_single, m)?)?;

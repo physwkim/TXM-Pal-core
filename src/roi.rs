@@ -5,23 +5,23 @@ use geo::{Point, Polygon, Rect};
 use geo::EuclideanDistance;
 use geo::algorithm::contains::Contains;
 
-pub fn create_mask(image_width: usize, image_height: usize, rois: Vec<&PyDict>) -> PyResult<Array2<u8>> {
+pub fn create_mask(image_width: usize, image_height: usize, rois: Vec<Bound<'_, PyDict>>) -> PyResult<Array2<u8>> {
     // 0으로 초기화된 마스크 생성
     let mut mask = Array2::<u8>::zeros((image_height, image_width));
 
     // ROI 처리
     for roi in rois {
-        let roi_type: String = roi.get_item("type")
+        let roi_type: String = roi.get_item("type")?
             .ok_or_else(|| pyo3::exceptions::PyValueError::new_err("ROI must have a 'type' field"))?
             .extract()?;
 
         match roi_type.as_str() {
             "circle" => {
                 // Circle: center와 radius 가져오기
-                let center: (f64, f64) = roi.get_item("center")
+                let center: (f64, f64) = roi.get_item("center")?
                     .ok_or_else(|| pyo3::exceptions::PyValueError::new_err("Circle ROI must have a 'center' field"))?
                     .extract()?;
-                let radius: f64 = roi.get_item("radius")
+                let radius: f64 = roi.get_item("radius")?
                     .ok_or_else(|| pyo3::exceptions::PyValueError::new_err("Circle ROI must have a 'radius' field"))?
                     .extract()?;
 
@@ -37,10 +37,10 @@ pub fn create_mask(image_width: usize, image_height: usize, rois: Vec<&PyDict>) 
             }
             "rectangle" => {
                 // Rectangle: origin과 size(width, height) 가져오기
-                let origin: (f64, f64) = roi.get_item("origin")
+                let origin: (f64, f64) = roi.get_item("origin")?
                     .ok_or_else(|| pyo3::exceptions::PyValueError::new_err("Rectangle ROI must have an 'origin' field"))?
                     .extract()?;
-                let size: (f64, f64) = roi.get_item("size")
+                let size: (f64, f64) = roi.get_item("size")?
                     .ok_or_else(|| pyo3::exceptions::PyValueError::new_err("Rectangle ROI must have a 'size' field"))?
                     .extract()?;
 
@@ -59,7 +59,7 @@ pub fn create_mask(image_width: usize, image_height: usize, rois: Vec<&PyDict>) 
             }
             "polygon" => {
                 // Polygon: 다각형의 점 리스트 가져오기
-                let points: Vec<(f64, f64)> = roi.get_item("points")
+                let points: Vec<(f64, f64)> = roi.get_item("points")?
                     .ok_or_else(|| pyo3::exceptions::PyValueError::new_err("Polygon ROI must have a 'points' field"))?
                     .extract()?;
                 let polygon = Polygon::new(points.into(), vec![]);

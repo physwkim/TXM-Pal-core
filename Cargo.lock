@@ -1011,7 +1011,7 @@ dependencies = [
 
 [[package]]
 name = "txm_pal_core"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "geo",
  "levenberg-marquardt",

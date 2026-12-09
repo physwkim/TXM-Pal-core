@@ -2,7 +2,7 @@ use pyo3::prelude::*;
 use pyo3::types::PyDict;
 use ndarray::Array2;
 use geo::{Point, Polygon, Rect};
-use geo::EuclideanDistance;
+use geo::{Distance, Euclidean};
 use geo::algorithm::contains::Contains;
 
 pub fn create_mask(image_width: usize, image_height: usize, rois: Vec<Bound<'_, PyDict>>) -> PyResult<Array2<u8>> {
@@ -29,7 +29,7 @@ pub fn create_mask(image_width: usize, image_height: usize, rois: Vec<Bound<'_, 
                 for y in 0..image_height {
                     for x in 0..image_width {
                         let point = Point::new(x as f64, y as f64);
-                        if point.euclidean_distance(&center_point) <= radius {
+                        if Euclidean.distance(&point, &center_point) <= radius {
                             mask[[y, x]] = 1;
                         }
                     }
